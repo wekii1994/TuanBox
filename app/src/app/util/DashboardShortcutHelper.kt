@@ -156,6 +156,13 @@ object DashboardShortcutHelper {
     private fun fetchFavicon(context: Context, url: String): IconCompat {
         return runCatching {
             val u = java.net.URL(url)
+            if (u.host.equals(SubStorePanel.BUNDLED_ZASHBOARD_HOST, ignoreCase = true)) {
+                return@runCatching context.assets.open("zashboard/apple-touch-icon.png").use { input ->
+                    val bytes = input.readBytes()
+                    val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return@use null
+                    IconCompat.createWithBitmap(bmp)
+                }
+            }
             val faviconUrl = java.net.URL("${u.protocol}://${u.host}/favicon.ico")
             val conn =
                 (faviconUrl.openConnection() as java.net.HttpURLConnection).apply {

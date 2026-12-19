@@ -43,8 +43,11 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.github.yumeyucca.yumebox.BuildInfo
 import com.github.yumeyucca.yumebox.WebViewActivity
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
+import com.github.yumeyucca.yumebox.data.model.SubStorePanel
 import com.github.yumeyucca.yumebox.presentation.component.*
 import timber.log.Timber
+import java.io.ByteArrayInputStream
+import java.util.Locale
 
 private object NoOpWebViewClient : WebViewClient()
 
@@ -176,6 +179,21 @@ private fun createWebView(
 
         webViewClient =
             object : WebViewClient() {
+                override fun shouldInterceptRequest(
+                    view: WebView?,
+                    request: WebResourceRequest?,
+                ): WebResourceResponse? {
+                    val uri = request?.url ?: return null
+                    val scheme = uri.scheme?.lowercase(Locale.ROOT)
+                    if (
+                        (scheme != "http" && scheme != "https") ||
+                            uri.host?.equals(SubStorePanel.BUNDLED_ZASHBOARD_HOST, ignoreCase = true) != true
+                    ) {
+                        return null
+                    }
+                    return serveBundledZashboardAsset(context, uri.path)
+                }
+
                 override fun shouldOverrideUrlLoading(
                     view: WebView?,
                     request: WebResourceRequest?,
@@ -223,3 +241,70 @@ private fun createWebView(
         loadUrl(initialUrl)
     }
 }
+
+private const val BUNDLED_ZASHBOARD_ASSET_ROOT = "zashboard"
+
+private fun serveBundledZashboardAsset(
+    context: Context,
+    rawPath: String?,
+): WebResourceResponse {
+    val normalized = rawPath?.trimStart('/').orEmpty().ifEmpty { "index.html" }
+    val segments = normalized.split('/')
+    if (segments.any { it == ".." || it.contains('\\') }) {
+        return emptyAssetResponse(403, "Forbidden", "text/plain")
+    }
+    // Skip service-worker registration on the virtual host so WebView always reads APK assets directly.
+    if (normalized == "registerSW.js" || normalized == "sw.js") {
+        return emptyAssetResponse(200, "OK", "application/javascript")
+    }
+    val assetPath = "$BUNDLED_ZASHBOARD_ASSET_ROOT/$normalized"
+    val stream =
+        runCatching { context.assets.open(assetPath) }.getOrNull()
+            ?: return emptyAssetResponse(404, "Not Found", "text/plain")
+    val ext = normalized.substringAfterLast('.', "").lowercase(Locale.ROOT)
+    val mimeType = zashboardMimeType(ext)
+    val encoding = if (isTextAsset(ext)) "utf-8" else null
+    val headers =
+        if (normalized.startsWith("assets/")) {
+            mapOf("Cache-Control" to "public, max-age=31536000, immutable")
+        } else {
+            emptyMap()
+        }
+    return WebResourceResponse(mimeType, encoding, 200, "OK", headers, stream)
+}
+
+private fun emptyAssetResponse(
+    statusCode: Int,
+    reasonPhrase: String,
+    mimeType: String,
+): WebResourceResponse =
+    WebResourceResponse(
+        mimeType,
+        "utf-8",
+        statusCode,
+        reasonPhrase,
+        emptyMap(),
+        ByteArrayInputStream(ByteArray(0)),
+    )
+
+private fun zashboardMimeType(extension: String): String =
+    when (extension) {
+        "html", "htm" -> "text/html"
+        "js", "mjs" -> "application/javascript"
+        "css" -> "text/css"
+        "json" -> "application/json"
+        "webmanifest" -> "application/manifest+json"
+        "svg" -> "image/svg+xml"
+        "png" -> "image/png"
+        "jpg", "jpeg" -> "image/jpeg"
+        "webp" -> "image/webp"
+        "ico" -> "image/x-icon"
+        "woff2" -> "font/woff2"
+        "woff" -> "font/woff"
+        "ttf" -> "font/ttf"
+        "md" -> "text/markdown"
+        else -> MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension) ?: "application/octet-stream"
+    }
+
+private fun isTextAsset(extension: String): Boolean =
+    extension in setOf("html", "htm", "js", "mjs", "css", "json", "webmanifest", "svg", "md")

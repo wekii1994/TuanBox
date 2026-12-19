@@ -32,13 +32,20 @@ enum class SubStorePanel(
     val displayName: String,
     private val host: String,
 ) {
-    Zashboard("Zashboard", "board.zash.run.place"),
+    Zashboard("Zashboard", BUNDLED_ZASHBOARD_HOST),
     MetaCubeX("MetaCubeXD", "metacubex.github.io/metacubexd"),
     Yacd("Yacd", "yacd.haishan.me");
 
-    fun url(protocol: RemoteProtocol = RemoteProtocol.HTTPS): String = "${protocol.scheme}://$host"
+    val isBundled: Boolean
+        get() = this == Zashboard
+
+    fun url(protocol: RemoteProtocol = RemoteProtocol.HTTPS): String =
+        if (isBundled) BUNDLED_ZASHBOARD_URL else "${protocol.scheme}://$host"
 
     companion object {
+        const val BUNDLED_ZASHBOARD_HOST = "zashboard.local"
+        const val BUNDLED_ZASHBOARD_URL = "http://$BUNDLED_ZASHBOARD_HOST"
+
         fun fromIndex(index: Int): SubStorePanel? = entries.getOrNull(index)
     }
 }
