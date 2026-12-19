@@ -27,7 +27,6 @@ import com.github.yumeyucca.yumebox.app.util.DashboardShortcutHelper
 import com.github.yumeyucca.yumebox.core.runtime.StartupTaskCoordinator
 import com.github.yumeyucca.yumebox.core.runtime.runtimeHomeDir
 import com.github.yumeyucca.yumebox.core.util.PlatformIdentifier
-import com.github.yumeyucca.yumebox.data.analytics.AnonymousAnalyticsReporter
 import com.github.yumeyucca.yumebox.data.controller.AppTrafficStatisticsCollector
 import com.github.yumeyucca.yumebox.data.store.AppSettingsStore
 import com.github.yumeyucca.yumebox.data.store.FeatureStore
@@ -244,12 +243,6 @@ class App : Application() {
         featureStore: FeatureStore,
         appSettings: AppSettingsStore,
     ) {
-        startupScope.launch {
-            if (BuildInfo.DEBUG) return@launch
-            startupStep("Failed to report anonymous app launch") {
-                koin.get<AnonymousAnalyticsReporter>().reportLaunch()
-            }
-        }
         startupScope.launch {
             startupStep("Startup warm-up failed") { koin.get<StartupTaskCoordinator>().awaitWarmup() }
             startupStep("Failed to bootstrap custom routing default content") {
