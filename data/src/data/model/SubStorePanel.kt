@@ -28,11 +28,13 @@ import com.github.yumeyucca.yumebox.core.model.RemoteProtocol
  * The selection is persisted as [ordinal] (`FeatureStore.selectedPanelType`), so entries must never be reordered or
  * removed without migrating the stored value.
  */
+private const val BUNDLED_ZASHBOARD_HOST_VALUE = "zashboard.local"
+
 enum class SubStorePanel(
     val displayName: String,
     private val host: String,
 ) {
-    Zashboard("Zashboard", BUNDLED_ZASHBOARD_HOST),
+    Zashboard("Zashboard", BUNDLED_ZASHBOARD_HOST_VALUE),
     MetaCubeX("MetaCubeXD", "metacubex.github.io/metacubexd"),
     Yacd("Yacd", "yacd.haishan.me");
 
@@ -43,8 +45,8 @@ enum class SubStorePanel(
         if (isBundled) BUNDLED_ZASHBOARD_URL else "${protocol.scheme}://$host"
 
     companion object {
-        const val BUNDLED_ZASHBOARD_HOST = "zashboard.local"
-        const val BUNDLED_ZASHBOARD_URL = "http://$BUNDLED_ZASHBOARD_HOST"
+        const val BUNDLED_ZASHBOARD_HOST = BUNDLED_ZASHBOARD_HOST_VALUE
+        const val BUNDLED_ZASHBOARD_URL = "http://$BUNDLED_ZASHBOARD_HOST_VALUE"
 
         fun fromIndex(index: Int): SubStorePanel? = entries.getOrNull(index)
     }
