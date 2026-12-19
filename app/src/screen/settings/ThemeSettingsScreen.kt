@@ -22,6 +22,7 @@
 
 package com.github.yumeyucca.yumebox.screen.settings
 
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -30,7 +31,9 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import kotlin.math.roundToInt
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.core.model.ThemeMode
 import com.github.yumeyucca.yumebox.presentation.component.AppCard
@@ -39,6 +42,7 @@ import com.github.yumeyucca.yumebox.presentation.component.AppSettingsBehavior
 import com.github.yumeyucca.yumebox.presentation.component.AppSettingsItem
 import com.github.yumeyucca.yumebox.presentation.component.AppSlider
 import com.github.yumeyucca.yumebox.presentation.component.AppText
+import com.github.yumeyucca.yumebox.presentation.component.AppTextFieldDialog
 import com.github.yumeyucca.yumebox.presentation.component.PreferenceEnumItem
 import com.github.yumeyucca.yumebox.presentation.component.SectionSummary
 import com.github.yumeyucca.yumebox.presentation.component.StandalonePageList
@@ -62,6 +66,7 @@ fun ThemeSettingsScreen() {
     val blurEnabled by viewModel.blurEnabled.state.collectAsState()
     val reduceTransparency by viewModel.reduceTransparency.state.collectAsState()
     val liquidGlass by viewModel.liquidGlassEnabled.state.collectAsState()
+    val pageScale by viewModel.pageScale.state.collectAsState()
     val effectAvailable = blurEnabled && !reduceTransparency
 
     AppScaffold(
@@ -89,6 +94,10 @@ fun ThemeSettingsScreen() {
                     ThemeColorPickerItem(
                         themeSeedColorArgb = themeSeedColorArgb,
                         onThemeSeedColorChange = viewModel::onThemeSeedColorChange,
+                    )
+                    PageScalePreferenceItem(
+                        pageScale = pageScale,
+                        onApply = viewModel::onPageScaleChange,
                     )
                 }
                 SectionSummary(YumeTxt.AppSettings.Appearance.ThemeSummary)
@@ -187,6 +196,84 @@ private fun PredictiveBackProgressPreferenceItem(
                 valueRange = 1f..100f,
                 magnetThreshold = 0.01f,
                 hapticFeedback = true,
+            )
+        },
+    )
+}
+
+@Composable
+private fun PageScalePreferenceItem(
+    pageScale: Float,
+    onApply: (Float) -> Unit,
+) {
+    var pageScaleLocal by remember(pageScale) { mutableFloatStateOf(pageScale.coerceIn(0.6f, 1.2f)) }
+    var showPageScaleDialog by remember { mutableStateOf(false) }
+
+    AppSettingsItem(
+        title = YumeTxt.AppSettings.Interface.PageScaleTitle,
+        behavior = AppSettingsBehavior.Navigate(onClick = { showPageScaleDialog = true }),
+        holdDownState = showPageScaleDialog,
+        endActions = {
+            AppText(
+                text = "${(pageScaleLocal * 100f).roundToInt()}%",
+                color = AppTheme.scheme.tertiaryContent,
+            )
+        },
+        bottomAction = {
+            AppSlider(
+                value = pageScaleLocal,
+                onValueChange = { pageScaleLocal = it },
+                onValueChangeFinished = { onApply(pageScaleLocal) },
+                valueRange = 0.6f..1.2f,
+                magnetThreshold = 0.01f,
+                hapticFeedback = true,
+            )
+        },
+    )
+
+    PageScaleDialog(
+        show = showPageScaleDialog,
+        pageScale = pageScaleLocal,
+        onApply = { scale ->
+            pageScaleLocal = scale
+            onApply(scale)
+        },
+        onDismissRequest = { showPageScaleDialog = false },
+    )
+}
+
+@Composable
+private fun PageScaleDialog(
+    show: Boolean,
+    pageScale: Float,
+    onApply: (Float) -> Unit,
+    onDismissRequest: () -> Unit,
+) {
+    var scaleText by
+        remember(show, pageScale) { mutableStateOf((pageScale * 100f).roundToInt().toString()) }
+
+    AppTextFieldDialog(
+        show = show,
+        title = YumeTxt.AppSettings.Interface.PageScaleTitle,
+        value = scaleText,
+        onValueChange = { value ->
+            if (value.isEmpty() || value.all(Char::isDigit)) {
+                scaleText = value
+            }
+        },
+        onDismissRequest = onDismissRequest,
+        onConfirm = {
+            val percent = (scaleText.toFloatOrNull() ?: (pageScale * 100f)).coerceIn(60f, 120f)
+            onApply(percent / 100f)
+            onDismissRequest()
+        },
+        summary = YumeTxt.AppSettings.Interface.PageScaleDialogSummary,
+        singleLine = true,
+        trailingIcon = {
+            AppText(
+                text = "%",
+                modifier = Modifier.padding(horizontal = UiDp.dp16),
+                color = AppTheme.scheme.tertiaryContent,
             )
         },
     )
